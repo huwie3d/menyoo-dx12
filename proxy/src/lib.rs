@@ -4062,6 +4062,18 @@ fn boot_menyoo_proxy_once() {
                             update_crash_target_range(base);
                             let res = menyoo_dx12::set_title_image_base_result(base);
                             if menyoo_dx12::hook::is_installed() {
+                                // Tequila Native: the title image's own import
+                                // table holds the gameinput.dll ordinal #1 slot
+                                // Tequila bound to its shim. Hook the title
+                                // image imports so GameInputCreate chains
+                                // through Menyoo and pad/keyboard readings are
+                                // zeroed while the menu is open.
+                                let title_bits =
+                                    hook_module_input_iat_once_ex(base, true, false);
+                                proxy_log(&format!(
+                                    "[Menyoo DX12] Title image input IAT hooked: [{}]",
+                                    format_hook_bits(title_bits),
+                                ));
                                 proxy_log(&format!(
                                     "[Menyoo DX12] Matched target PE base=0x{base:X} hook_installed=true status={}",
                                     menyoo_dx12::title_attach_status(),
