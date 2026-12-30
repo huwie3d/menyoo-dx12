@@ -4903,8 +4903,10 @@ impl MenyooRenderer {
     }
 
     fn draw_menu_panel(&mut self, state: &MenyooState, items: &[MenuItem], phase: f32, now: Instant) {
-        if state.cfg.modern_ui {
-            self.draw_menu_panel_vodka(state, items, phase, now);
+        // Vodka Glass renderer, always. The legacy classic/modern paths are
+        // dead: no config flag can bring the old look back.
+        self.draw_menu_panel_vodka(state, items, phase, now);
+        if true {
             return;
         }
         let cfg = &state.cfg;
