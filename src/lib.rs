@@ -4,7 +4,7 @@
 //! remain 100% untouched). Provides:
 //! - Pixel-faithful Menyoo DX12 UI (`Menu.cpp` geometry, gradients, rank-globe
 //!   ON/OFF orbs, Pricedown outlined titlebox, animated `MP_MENU_GLARE`,
-//!   `"REVAMPED FOR DirectX 12"` ribbon, 16 themes, colour swatch previews,
+//!   `"REVAMPED FOR DirectX 12"` ribbon, 17 themes, colour swatch previews,
 //!   bottom-left overlay feed toasts, and bottom-right instructional buttons).
 //! - Authentic polyphonic frontend audio (`FocusIn`, `NAV_UP_DOWN`,
 //!   `NAV_LEFT_RIGHT`, `SELECT`, `BACK`, `Text_Arrive_Tone`, `ERROR`) + drop-in

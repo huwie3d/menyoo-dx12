@@ -5604,7 +5604,7 @@ impl MenyooRenderer {
         let m = menu_panel_metrics_for_width(cfg, visible_rows, false, self.canvas.logical_w());
         let menu_w = m.menu_w;
         let row_h = m.row_h;
-        let card_r = (14.0f32 * cfg.menu_scale.clamp(0.75, 1.40)).clamp(10.0, 20.0);
+        let card_r = (18.0f32 * cfg.menu_scale.clamp(0.75, 1.40)).clamp(12.0, 24.0);
         let banner_h = m.banner_h;
         let footer_h = m.footer_h;
         let menu_x = m.menu_x;
@@ -6047,7 +6047,25 @@ impl MenyooRenderer {
                 let py = ry + 2;
                 let pw = menu_w - 20;
                 let ph = row_h - 4;
-                self.canvas.fill_rounded_rect(px, py, pw, ph, 8.0, pal.sel_bg);
+                // Leonida sunset selection pill: diagonal gradient from the
+                // selection colour into the theme accent (pink -> orange).
+                if cfg.gradients {
+                    self.canvas.fill_rounded_gradient(
+                        px,
+                        py,
+                        pw,
+                        ph,
+                        10.0,
+                        10.0,
+                        10.0,
+                        10.0,
+                        pal.sel_bg,
+                        Rgba::new(cfg.accent.r, cfg.accent.g, cfg.accent.b, pal.sel_bg.a),
+                        true,
+                    );
+                } else {
+                    self.canvas.fill_rounded_rect(px, py, pw, ph, 10.0, pal.sel_bg);
+                }
                 if pal.sel_is_light {
                     // Subtle specular top lip on the bright pill
                     self.canvas.fill_rounded_rect_corners(
@@ -6438,7 +6456,7 @@ impl MenyooRenderer {
     /// (both Modern Revamp & Classic UI) using exact `state.header_search_button_rect()` coordinates:
     /// - Frosted circular glass pill (`r = 17 px`) with smooth hover brighten & accent rim glow.
     /// - Custom analytical SDF Magnifying Glass with hover scale (`1.0 -> 1.14x`), `-12°` tilt,
-    ///   specular lens glint, and crisp shadow contrast across all 16 themes.
+    ///   specular lens glint, and crisp shadow contrast across all 17 themes.
     /// - Expanding quadratic-fade click ripple halo (`17 -> 33 px` over `0.38s`) + spring bounce.
     /// - Subtle diagonal welcome glint shimmer (`0.85s` on menu open) + compact hover `"Ctrl+F"` pill.
     fn draw_header_search_button(
@@ -12186,7 +12204,7 @@ mod tests {
     }
 
     #[test]
-    fn modern_palette_maintains_legible_contrast_across_all_16_themes() {
+    fn modern_palette_maintains_legible_contrast_across_all_17_themes() {
         for theme in super::super::config::THEMES {
             let mut cfg = super::super::config::MenyooConfig::default();
             cfg.apply_theme(theme);
@@ -14315,7 +14333,7 @@ mod tests {
             }
         }
 
-        // 2. Theme contrast verification across ALL 16 themes (both Modern auto-palette & Classic)!
+        // 2. Theme contrast verification across ALL 17 themes (both Modern auto-palette & Classic)!
         for theme in crate::config::THEMES {
             let mut tcfg = crate::config::MenyooConfig::default();
             tcfg.apply_theme(theme);

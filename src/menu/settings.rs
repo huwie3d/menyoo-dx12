@@ -10,7 +10,7 @@ impl MenyooState {
                 let ui_style_lbl = if self.cfg.modern_ui { "Modern Revamp" } else { "Classic" };
                 items.push(MenuItem::submenu("Display & 4K", SubmenuId::SettingsDisplay4K, "4K Menu Scale (75%-140%), Ultrawide Edge Scaling & HDR nits!", true));
                 items.push(MenuItem::submenu("Controls", SubmenuId::SettingsInput, "Open keybind, controller combo, glyphs, mouse & navigation settings!", true));
-                items.push(MenuItem::submenu("Themes", SubmenuId::SettingsThemes, "16 instant themes: Menyoo Classic Cyan, Neon & classic presets!", true));
+                items.push(MenuItem::submenu("Themes", SubmenuId::SettingsThemes, "17 instant themes: Menyoo Classic Cyan, Neon & classic presets!", true));
                 items.push(MenuItem::submenu("Appearance", SubmenuId::SettingsAppearance, "Colours, fonts, position, gradients, banners, previews & tooltips!", true));
                 items.push(MenuItem::submenu("Sound", SubmenuId::SettingsSound, "Volume, mute, audio cue tester & custom WAV folder!", true));
                 #[cfg(not(feature = "coop-standalone"))]
@@ -71,7 +71,7 @@ impl MenyooState {
             SubmenuId::SettingsAppearance => {
                 let ui_style_lbl = if self.cfg.modern_ui { "Modern Revamp" } else { "Classic" };
                 items.push(MenuItem::sep("---Theme, Colours & Fonts---"));
-                items.push(MenuItem::submenu("Themes", SubmenuId::SettingsThemes, "16 instant themes: Menyoo Classic Cyan, Neon & classic presets!", true));
+                items.push(MenuItem::submenu("Themes", SubmenuId::SettingsThemes, "17 instant themes: Menyoo Classic Cyan, Neon & classic presets!", true));
                 items.push(MenuItem::submenu("Menu Colours", SubmenuId::SettingsColours, "Customize every RGBA element + live swatch preview & Rainbow Mode!", true));
                 items.push(MenuItem::submenu("Menu Fonts", SubmenuId::SettingsFonts, "Switch Pricedown, Comprime, Chalet, HouseScript & Caps fonts!", true));
                 items.push(MenuItem::submenu("Menu Header Banner", SubmenuId::SettingsHeaderBanner, "Drop-in .png / .jpg custom menu header banners from menyooStuff/Headers/!", true));

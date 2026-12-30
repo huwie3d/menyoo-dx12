@@ -21026,7 +21026,7 @@ impl MenyooState {
                     "Menyoo Display",
                     if self.cfg.modern_ui { "Modern Revamp UI" } else { "Classic UI" },
                     if self.cfg.modern_ui {
-                        "Switched to Modern Revamp rounded-glass UI across all 16 themes!"
+                        "Switched to Modern Revamp rounded-glass UI across all 17 themes!"
                     } else {
                         "Switched to Classic MenyooSP sharp-rectangle UI."
                     },

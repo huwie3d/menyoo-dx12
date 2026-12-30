@@ -1259,6 +1259,27 @@ pub const THEMES: &[MenyooTheme] = &[
         font_selection: MenuFont::Impact,
         font_breaks: MenuFont::Italic,
     },
+    // 16: Leonida Sunset — GTA VI official DA: Vice City sunset gradient
+    // (hot pink -> orange) over deep purple midnight glass.
+    MenyooTheme {
+        name: "Leonida Sunset (GTA VI)",
+        gradients: true,
+        rainbow: false,
+        thin_line_over_footer: true,
+        titlebox: Rgba::new(255, 95, 158, 248),
+        bg: Rgba::new(24, 14, 46, 225),
+        titletext: Rgba::new(255, 255, 255, 255),
+        optiontext: Rgba::new(245, 240, 255, 255),
+        selectedtext: Rgba::new(255, 255, 255, 255),
+        optionbreaks: Rgba::new(255, 179, 92, 240),
+        optioncount: Rgba::new(255, 255, 255, 255),
+        selectionhi: Rgba::new(255, 95, 158, 248),
+        accent: Rgba::new(255, 140, 66, 255),
+        font_title: MenuFont::Pricedown,
+        font_options: MenuFont::Arial,
+        font_selection: MenuFont::Arial,
+        font_breaks: MenuFont::Italic,
+    },
 ];
 
 /// Classic Menyoo neon/color presets (`_vNeonColours` in `ModelNames.h`).
@@ -1919,7 +1940,8 @@ pub fn parse_vk_any(v: &str) -> Option<u8> {
 
 impl Default for MenyooConfig {
     fn default() -> Self {
-        let t = &THEMES[0];
+        // Default DA: Leonida Sunset (GTA VI), last catalog entry.
+        let t = &THEMES[16];
         Self {
             sync_with_config: true,
             open_key_vk: 0x76, // VK_F7
