@@ -3637,108 +3637,26 @@ struct ModernPalette {
     break_line: Rgba,
 }
 
-fn derive_modern_palette(cfg: &super::config::MenyooConfig) -> ModernPalette {
-    let tb = cfg.titlebox;
-    let ac = cfg.accent;
-    let tb_luma = color_luma(tb);
-    let tb_is_dark = tb_luma < 28.0;
-    let tb_is_white = tb.r > 235 && tb.g > 235 && tb.b > 235;
-
-    // Pick signature glow color for outer border & subtle glass tint.
-    let sig = if tb_is_dark || tb_is_white { ac } else { tb };
-    let border = Rgba::new(sig.r, sig.g, sig.b, 185);
-
-    // Header diagonal gradient (`hero.svg`: bright top-left -> slightly richer bottom-right).
-    let (head_top, head_bot) = if tb_is_dark {
-        (
-            mix_rgba(Rgba::new(14, 20, 32, 248), ac, 0.14, 248),
-            mix_rgba(Rgba::new(7, 11, 19, 248), ac, 0.06, 248),
-        )
-    } else if tb_is_white {
-        (
-            Rgba::new(252, 254, 255, 250),
-            mix_rgba(Rgba::new(224, 232, 244, 250), ac, 0.08, 250),
-        )
-    } else {
-        let lifted = mix_rgba(tb, Rgba::new(255, 255, 255, 255), 0.10, 248);
-        let shaded = Rgba::new(
-            (f32::from(tb.r) * 0.70) as u8,
-            (f32::from(tb.g) * 0.70) as u8,
-            (f32::from(tb.b) * 0.76) as u8,
-            248,
-        );
-        let blended_bot = mix_rgba(shaded, ac, 0.18, 248);
-        (lifted, blended_bot)
-    };
-
-    // Footer bar gradient & auto-contrasted crisp footer text.
-    let foot_top = mix_rgba(head_top, head_bot, 0.25, 248);
-    let foot_bot = head_bot;
-    let foot_luma = 0.5 * (color_luma(foot_top) + color_luma(foot_bot));
-    let foot_text = if tb_is_dark {
-        Rgba::new(cfg.optioncount.r, cfg.optioncount.g, cfg.optioncount.b, 255)
-    } else if foot_luma > 122.0 {
-        Rgba::new(4, 16, 28, 255)
-    } else {
-        Rgba::new(245, 249, 255, 255)
-    };
-
-    // Deep midnight-glass body (~92% alpha), honoring colored theme backgrounds (e.g. Halloween).
-    let bg_chroma = cfg.bg.r.max(cfg.bg.g).max(cfg.bg.b) - cfg.bg.r.min(cfg.bg.g).min(cfg.bg.b);
-    let body_bg = if bg_chroma > 35 {
-        mix_rgba(Rgba::new(8, 10, 18, 150), cfg.bg, 0.42, 150)
-    } else {
-        mix_rgba(Rgba::new(6, 10, 18, 150), sig, 0.05, 150)
-    };
-
-    // Selection pill: crisp #F1F5F9 on classic/white highlights, rich tinted pill on colored themes.
-    let sel_luma = color_luma(cfg.selectionhi);
-    let sel_chroma = cfg.selectionhi.r.max(cfg.selectionhi.g).max(cfg.selectionhi.b)
-        - cfg.selectionhi.r.min(cfg.selectionhi.g).min(cfg.selectionhi.b);
-    let sel_bg = if sel_chroma < 28 && sel_luma > 180.0 {
-        Rgba::new(241, 245, 249, 248)
-    } else {
-        Rgba::new(
-            cfg.selectionhi.r,
-            cfg.selectionhi.g,
-            cfg.selectionhi.b,
-            cfg.selectionhi.a.max(232),
-        )
-    };
-    let sel_is_light = color_luma(sel_bg) > 135.0;
-    let sel_text = if sel_is_light {
-        Rgba::new(7, 12, 22, 255)
-    } else {
-        Rgba::new(248, 250, 252, 255)
-    };
-
-    // Option text: preserve colored text themes (e.g. Black & Green/Red/Yellow), refine pure white to #E2E8F0.
-    let opt_chroma = cfg.optiontext.r.max(cfg.optiontext.g).max(cfg.optiontext.b)
-        - cfg.optiontext.r.min(cfg.optiontext.g).min(cfg.optiontext.b);
-    let row_text = if opt_chroma < 20 && cfg.optiontext.r > 230 {
-        Rgba::new(226, 232, 240, 248)
-    } else {
-        cfg.optiontext
-    };
-    let row_muted = mix_rgba(row_text, Rgba::new(100, 116, 139, 255), 0.42, 220);
-    let break_text = mix_rgba(sig, Rgba::new(226, 232, 240, 255), 0.35, 225);
-    let break_line = Rgba::new(sig.r, sig.g, sig.b, 64);
-
+fn derive_modern_palette(_cfg: &super::config::MenyooConfig) -> ModernPalette {
+    // Vodka Glass DA, from scratch, hardcoded: liquid glass black & white,
+    // translucent black panel, white text, single orange accent. Ignores
+    // every legacy theme/config colour so the DA can never drift.
+    let orange = Rgba::new(255, 106, 0, 255);
     ModernPalette {
-        head_top,
-        head_bot,
-        foot_top,
-        foot_bot,
-        foot_text,
-        body_bg,
-        border,
-        sel_bg,
-        sel_text,
-        sel_is_light,
-        row_text,
-        row_muted,
-        break_text,
-        break_line,
+        head_top: Rgba::new(8, 8, 10, 150),
+        head_bot: Rgba::new(8, 8, 10, 150),
+        foot_top: Rgba::new(8, 8, 10, 150),
+        foot_bot: Rgba::new(8, 8, 10, 150),
+        foot_text: Rgba::new(255, 255, 255, 255),
+        body_bg: Rgba::new(8, 8, 10, 140),
+        border: Rgba::new(255, 255, 255, 70),
+        sel_bg: Rgba::new(255, 255, 255, 242),
+        sel_text: Rgba::new(8, 8, 10, 255),
+        sel_is_light: true,
+        row_text: Rgba::new(245, 245, 247, 255),
+        row_muted: Rgba::new(245, 245, 247, 150),
+        break_text: orange,
+        break_line: Rgba::new(255, 106, 0, 120),
     }
 }
 
