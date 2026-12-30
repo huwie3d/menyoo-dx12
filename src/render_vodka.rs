@@ -12,8 +12,8 @@
 
 use std::time::Instant;
 
-use super::config::{MenuFont, Rgba};
-use super::menu::{ItemRight, MENU_MAXOP, MenuItem, MenyooState, compute_scroll_window, resolve_effective_op};
+use crate::config::{MenuFont, Rgba};
+use crate::menu::{ItemRight, MENU_MAXOP, MenuItem, MenyooState, compute_scroll_window, resolve_effective_op};
 use super::{
     CANVAS_H, ICON_SZ, MenyooRenderer, compute_modern_footer_layout, compute_right_control_max_w,
     detect_menu_icon, fit_text_ellipsis, fit_text_preserving_bracket_suffix,
