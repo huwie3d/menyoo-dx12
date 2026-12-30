@@ -6424,7 +6424,7 @@ impl MenyooRenderer {
     /// (both Modern Revamp & Classic UI) using exact `state.header_search_button_rect()` coordinates:
     /// - Frosted circular glass pill (`r = 17 px`) with smooth hover brighten & accent rim glow.
     /// - Custom analytical SDF Magnifying Glass with hover scale (`1.0 -> 1.14x`), `-12°` tilt,
-    ///   specular lens glint, and crisp shadow contrast across all 17 themes.
+    ///   specular lens glint, and crisp shadow contrast across all 1 theme.
     /// - Expanding quadratic-fade click ripple halo (`17 -> 33 px` over `0.38s`) + spring bounce.
     /// - Subtle diagonal welcome glint shimmer (`0.85s` on menu open) + compact hover `"Ctrl+F"` pill.
     fn draw_header_search_button(
@@ -14302,7 +14302,7 @@ mod tests {
             }
         }
 
-        // 2. Theme contrast verification across ALL 17 themes (both Modern auto-palette & Classic)!
+        // 2. Theme contrast verification across ALL 1 theme (both Modern auto-palette & Classic)!
         for theme in crate::config::THEMES {
             let mut tcfg = crate::config::MenyooConfig::default();
             tcfg.apply_theme(theme);
