@@ -1259,19 +1259,20 @@ pub const THEMES: &[MenyooTheme] = &[
         font_selection: MenuFont::Impact,
         font_breaks: MenuFont::Italic,
     },
-    // 16: Vodka Glass — liquid glass black & white, single orange accent,
-    // translucent dark panel like the Vodka/Tequila performance overlay.
+    // 16: Vodka Glass — rewritten from scratch: liquid glass black & white,
+    // translucent black panel, white text, single orange accent, no gradients
+    // of colour, clean modern DA like the Vodka/Tequila overlay.
     MenyooTheme {
         name: "Vodka Glass (B/W Orange)",
-        gradients: true,
+        gradients: false,
         rainbow: false,
         thin_line_over_footer: true,
-        titlebox: Rgba::new(8, 8, 10, 190),
+        titlebox: Rgba::new(8, 8, 10, 150),
         bg: Rgba::new(8, 8, 10, 140),
         titletext: Rgba::new(255, 255, 255, 255),
         optiontext: Rgba::new(255, 255, 255, 255),
         selectedtext: Rgba::new(8, 8, 10, 255),
-        optionbreaks: Rgba::new(255, 106, 0, 240),
+        optionbreaks: Rgba::new(255, 106, 0, 255),
         optioncount: Rgba::new(255, 255, 255, 255),
         selectionhi: Rgba::new(255, 255, 255, 242),
         accent: Rgba::new(255, 106, 0, 255),
@@ -2335,7 +2336,15 @@ impl MenyooConfig {
         let Ok(text) = std::fs::read_to_string(&path) else {
             return Self::default();
         };
-        Self::parse_ini(&text)
+        let mut cfg = Self::parse_ini(&text);
+        // Vodka Glass DA, forced: ignore legacy colours/banner from old configs.
+        cfg.apply_theme(&THEMES[16]);
+        cfg.modern_ui = true;
+        cfg.custom_header_path.clear();
+        cfg.category_banners = false;
+        cfg.titlebox_globe = false;
+        cfg.centre_options = false;
+        cfg
     }
 
     pub fn parse_ini(text: &str) -> Self {
