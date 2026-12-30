@@ -1259,26 +1259,26 @@ pub const THEMES: &[MenyooTheme] = &[
         font_selection: MenuFont::Impact,
         font_breaks: MenuFont::Italic,
     },
-    // 16: Leonida Sunset — GTA VI official DA: Vice City sunset gradient
-    // (hot pink -> orange) over deep purple midnight glass.
+    // 16: Vodka Glass — liquid glass black & white, single orange accent,
+    // translucent dark panel like the Vodka/Tequila performance overlay.
     MenyooTheme {
-        name: "Leonida Sunset (GTA VI)",
+        name: "Vodka Glass (B/W Orange)",
         gradients: true,
         rainbow: false,
         thin_line_over_footer: true,
-        titlebox: Rgba::new(255, 95, 158, 248),
-        bg: Rgba::new(24, 14, 46, 225),
+        titlebox: Rgba::new(8, 8, 10, 190),
+        bg: Rgba::new(8, 8, 10, 140),
         titletext: Rgba::new(255, 255, 255, 255),
-        optiontext: Rgba::new(245, 240, 255, 255),
-        selectedtext: Rgba::new(255, 255, 255, 255),
-        optionbreaks: Rgba::new(255, 179, 92, 240),
+        optiontext: Rgba::new(255, 255, 255, 255),
+        selectedtext: Rgba::new(8, 8, 10, 255),
+        optionbreaks: Rgba::new(255, 106, 0, 240),
         optioncount: Rgba::new(255, 255, 255, 255),
-        selectionhi: Rgba::new(255, 95, 158, 248),
-        accent: Rgba::new(255, 140, 66, 255),
-        font_title: MenuFont::Pricedown,
+        selectionhi: Rgba::new(255, 255, 255, 242),
+        accent: Rgba::new(255, 106, 0, 255),
+        font_title: MenuFont::Arial,
         font_options: MenuFont::Arial,
         font_selection: MenuFont::Arial,
-        font_breaks: MenuFont::Italic,
+        font_breaks: MenuFont::Arial,
     },
 ];
 
@@ -1940,7 +1940,7 @@ pub fn parse_vk_any(v: &str) -> Option<u8> {
 
 impl Default for MenyooConfig {
     fn default() -> Self {
-        // Default DA: Leonida Sunset (GTA VI), last catalog entry.
+        // Default DA: Vodka Glass (B/W orange), last catalog entry.
         let t = &THEMES[16];
         Self {
             sync_with_config: true,

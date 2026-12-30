@@ -3686,9 +3686,9 @@ fn derive_modern_palette(cfg: &super::config::MenyooConfig) -> ModernPalette {
     // Deep midnight-glass body (~92% alpha), honoring colored theme backgrounds (e.g. Halloween).
     let bg_chroma = cfg.bg.r.max(cfg.bg.g).max(cfg.bg.b) - cfg.bg.r.min(cfg.bg.g).min(cfg.bg.b);
     let body_bg = if bg_chroma > 35 {
-        mix_rgba(Rgba::new(8, 10, 18, 235), cfg.bg, 0.42, 235)
+        mix_rgba(Rgba::new(8, 10, 18, 150), cfg.bg, 0.42, 150)
     } else {
-        mix_rgba(Rgba::new(6, 10, 18, 235), sig, 0.05, 235)
+        mix_rgba(Rgba::new(6, 10, 18, 150), sig, 0.05, 150)
     };
 
     // Selection pill: crisp #F1F5F9 on classic/white highlights, rich tinted pill on colored themes.
@@ -5604,7 +5604,7 @@ impl MenyooRenderer {
         let m = menu_panel_metrics_for_width(cfg, visible_rows, false, self.canvas.logical_w());
         let menu_w = m.menu_w;
         let row_h = m.row_h;
-        let card_r = (18.0f32 * cfg.menu_scale.clamp(0.75, 1.40)).clamp(12.0, 24.0);
+        let card_r = (10.0f32 * cfg.menu_scale.clamp(0.75, 1.40)).clamp(8.0, 14.0);
         let banner_h = m.banner_h;
         let footer_h = m.footer_h;
         let menu_x = m.menu_x;
@@ -5688,11 +5688,11 @@ impl MenyooRenderer {
             }
             // Subtle 1px highlight rule along header bottom edge for depth separation.
             self.canvas.fill_rect(
-                menu_x + 2,
-                header_y + banner_h - 1,
-                menu_w - 4,
-                1,
-                Rgba::new(255, 255, 255, 48),
+                menu_x + 18,
+                header_y + banner_h - 2,
+                menu_w - 36,
+                2,
+                Rgba::new(cfg.accent.r, cfg.accent.g, cfg.accent.b, 255),
             );
             // Bottom-rounded theme-gradient footer bar & 1px top highlight rule.
             if cfg.gradients {
@@ -6049,7 +6049,7 @@ impl MenyooRenderer {
                 let ph = row_h - 4;
                 // Leonida sunset selection pill: diagonal gradient from the
                 // selection colour into the theme accent (pink -> orange).
-                if cfg.gradients {
+                if cfg.gradients && !pal.sel_is_light {
                     self.canvas.fill_rounded_gradient(
                         px,
                         py,
@@ -6066,6 +6066,15 @@ impl MenyooRenderer {
                 } else {
                     self.canvas.fill_rounded_rect(px, py, pw, ph, 10.0, pal.sel_bg);
                 }
+                // Vodka Glass signature: orange bar on the selection's left edge.
+                self.canvas.fill_rounded_rect(
+                    px,
+                    py + 6,
+                    3,
+                    ph - 12,
+                    1.5,
+                    Rgba::new(cfg.accent.r, cfg.accent.g, cfg.accent.b, 255),
+                );
                 if pal.sel_is_light {
                     // Subtle specular top lip on the bright pill
                     self.canvas.fill_rounded_rect_corners(
@@ -6240,6 +6249,15 @@ impl MenyooRenderer {
                     None,
                 );
             }
+
+            // Vodka Glass: hairline separator under each row.
+            self.canvas.fill_rect(
+                menu_x + 24,
+                ry + row_h - 1,
+                menu_w - 48,
+                1,
+                Rgba::new(255, 255, 255, 26),
+            );
 
             // Right-side indicator (modern right-aligned `▸` chevron, glowing emerald toggle, clean slider/tag).
             match &item.right {
@@ -11798,13 +11816,13 @@ pub fn menu_panel_metrics_for_width(
             card_h,
             search_btn_size,
             search_btn_right_inset,
-            font_opt_arial_px: s(17, 13, 24),
+            font_opt_arial_px: s(15, 12, 21),
             font_opt_other_px: s(19, 14, 26),
-            font_val_px: s(15, 11, 21),
+            font_val_px: s(13, 10, 18),
             font_tag_px: s(14, 11, 20),
             font_break_classic_px: s(21, 15, 29),
             font_break_modern_px: s(12, 10, 17),
-            font_footer_px: s(14, 11, 20),
+            font_footer_px: s(12, 10, 17),
         }
     } else {
         let banner_h = s(90, 66, 128);
