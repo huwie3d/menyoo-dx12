@@ -7409,6 +7409,7 @@ static ORIG_PEEK_MESSAGE_A: AtomicUsize = AtomicUsize::new(0);
 static ORIG_GET_MESSAGE_W: AtomicUsize = AtomicUsize::new(0);
 static ORIG_GET_MESSAGE_A: AtomicUsize = AtomicUsize::new(0);
 static ORIG_WINMM_JOY_GET_POS_EX: AtomicUsize = AtomicUsize::new(0);
+static ORIG_GAMEINPUT_CREATE: AtomicUsize = AtomicUsize::new(0);
 static ORIG_GET_PROC_ADDRESS: AtomicUsize = AtomicUsize::new(0);
 static ORIG_XINPUT_1_4: AtomicUsize = AtomicUsize::new(0);
 static ORIG_XINPUT_1_4_EX: AtomicUsize = AtomicUsize::new(0);
@@ -9612,6 +9613,214 @@ unsafe extern "system" fn hook_winmm_joy_get_pos_ex(u_joy_id: u32, pji: *mut Joy
         info.dw_pov = JOY_POVCENTERED;
     }
     res
+}
+
+
+/// GameInput proxy for Native runners (Tequila Native, Vodka Continued Native):
+/// the engine reads pad + keyboard through `IGameInput` obtained from
+/// `gameinput.dll` ordinal #1 (`GameInputCreate`), a slot those runners
+/// explicitly let mods chain or replace. Menyoo wraps the returned interface
+/// (and each reading) in a vtable-copy proxy that zeroes gamepad/keyboard
+/// state while `Block ALL Game Input While Menu Open` is active, so menu
+/// navigation no longer drives the game. Vtable offsets match the runners'
+/// shim: `GetCurrentReading` +0x20, `GetKeyCount` +0x70, `GetKeyState`
+/// +0x78, `GetGamepadState` +0xb0.
+const GI_VTABLE_SLOTS: usize = 40;
+const GI_SLOT_GET_CURRENT_READING: usize = 0x20 / 8;
+const GI_SLOT_GET_KEY_COUNT: usize = 0x70 / 8;
+const GI_SLOT_GET_KEY_STATE: usize = 0x78 / 8;
+const GI_SLOT_GET_GAMEPAD_STATE: usize = 0xb0 / 8;
+
+#[repr(C)]
+struct GiProxy {
+    vtable: *const usize,
+    inner: usize,
+    refs: std::sync::atomic::AtomicU32,
+    is_reading: bool,
+    table: Box<[usize; GI_VTABLE_SLOTS]>,
+}
+
+fn gi_wrap(inner: usize, is_reading: bool) -> usize {
+    if inner == 0 || !is_valid_user_ptr(inner) {
+        return inner;
+    }
+    let inner_table = unsafe { *(inner as *const usize) };
+    if inner_table == 0 || !is_valid_user_ptr(inner_table) {
+        return inner;
+    }
+    let mut table = Box::new([0usize; GI_VTABLE_SLOTS]);
+    for (i, slot) in table.iter_mut().enumerate() {
+        *slot = proxy_safe_read::<usize>(inner_table + i * 8).unwrap_or(0);
+    }
+    table[0] = gi_proxy_query_interface as *const () as usize;
+    table[1] = gi_proxy_add_ref as *const () as usize;
+    table[2] = gi_proxy_release as *const () as usize;
+    if is_reading {
+        table[GI_SLOT_GET_KEY_COUNT] = gi_reading_get_key_count as *const () as usize;
+        table[GI_SLOT_GET_KEY_STATE] = gi_reading_get_key_state as *const () as usize;
+        table[GI_SLOT_GET_GAMEPAD_STATE] = gi_reading_get_gamepad_state as *const () as usize;
+    } else {
+        table[GI_SLOT_GET_CURRENT_READING] = gi_input_get_current_reading as *const () as usize;
+    }
+    let proxy = Box::new(GiProxy {
+        vtable: table.as_ptr(),
+        inner,
+        refs: std::sync::atomic::AtomicU32::new(1),
+        is_reading,
+        table,
+    });
+    Box::into_raw(proxy) as usize
+}
+
+unsafe fn gi_inner(this: usize) -> usize {
+    unsafe { (*(this as *const GiProxy)).inner }
+}
+
+unsafe fn gi_orig_slot(this: usize, slot: usize) -> usize {
+    let inner = unsafe { gi_inner(this) };
+    if inner == 0 {
+        return 0;
+    }
+    let table = unsafe { *(inner as *const usize) };
+    if table == 0 {
+        return 0;
+    }
+    proxy_safe_read::<usize>(table + slot * 8).unwrap_or(0)
+}
+
+unsafe extern "system" fn gi_proxy_query_interface(
+    this: usize,
+    iid: *const u8,
+    out: *mut usize,
+) -> i32 {
+    let orig = unsafe { gi_orig_slot(this, 0) };
+    if orig == 0 || out.is_null() {
+        return 0x8000_4002u32 as i32; // E_NOINTERFACE
+    }
+    type QiFn = unsafe extern "system" fn(usize, *const u8, *mut usize) -> i32;
+    let f: QiFn = unsafe { std::mem::transmute(orig) };
+    let hr = unsafe { f(gi_inner(this), iid, out) };
+    if hr == 0 && unsafe { *out } == unsafe { gi_inner(this) } {
+        // Hand back the proxy, not the raw interface, or blocking is bypassed.
+        unsafe { gi_proxy_add_ref(this) };
+        unsafe { *out = this };
+    }
+    hr
+}
+
+unsafe extern "system" fn gi_proxy_add_ref(this: usize) -> u32 {
+    let proxy = unsafe { &*(this as *const GiProxy) };
+    proxy.refs.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+unsafe extern "system" fn gi_proxy_release(this: usize) -> u32 {
+    let proxy = unsafe { &*(this as *const GiProxy) };
+    let refs = proxy.refs.fetch_sub(1, Ordering::Relaxed) - 1;
+    if refs == 0 {
+        let inner = proxy.inner;
+        drop(unsafe { Box::from_raw(this as *mut GiProxy) });
+        let table = unsafe { *(inner as *const usize) };
+        if table != 0 {
+            if let Some(rel) = proxy_safe_read::<usize>(table + 2 * 8) {
+                if rel != 0 {
+                    type RelFn = unsafe extern "system" fn(usize) -> u32;
+                    let f: RelFn = unsafe { std::mem::transmute(rel) };
+                    unsafe { f(inner) };
+                }
+            }
+        }
+    }
+    refs
+}
+
+unsafe extern "system" fn gi_input_get_current_reading(
+    this: usize,
+    input_kind: u32,
+    device: usize,
+    out: *mut usize,
+) -> i32 {
+    let orig = unsafe { gi_orig_slot(this, GI_SLOT_GET_CURRENT_READING) };
+    if orig == 0 {
+        return 0x8000_4001u32 as i32; // E_NOTIMPL
+    }
+    type Fn_ = unsafe extern "system" fn(usize, u32, usize, *mut usize) -> i32;
+    let f: Fn_ = unsafe { std::mem::transmute(orig) };
+    let hr = unsafe { f(gi_inner(this), input_kind, device, out) };
+    if hr == 0 && !out.is_null() && unsafe { *out } != 0 {
+        unsafe { *out = gi_wrap(*out, true) };
+    }
+    hr
+}
+
+fn gi_block_keyboard() -> bool {
+    menyoo_dx12::enabled() && menyoo_dx12::blocks_game_all_analog_and_mouse()
+}
+
+fn gi_block_gamepad() -> bool {
+    gi_block_keyboard() && !menyoo_dx12::config::controller_passthrough_while_open()
+}
+
+unsafe extern "system" fn gi_reading_get_key_count(this: usize) -> u32 {
+    let orig = unsafe { gi_orig_slot(this, GI_SLOT_GET_KEY_COUNT) };
+    if orig == 0 {
+        return 0;
+    }
+    type Fn_ = unsafe extern "system" fn(usize) -> u32;
+    let f: Fn_ = unsafe { std::mem::transmute(orig) };
+    let count = unsafe { f(gi_inner(this)) };
+    if gi_block_keyboard() {
+        0
+    } else {
+        count
+    }
+}
+
+unsafe extern "system" fn gi_reading_get_key_state(
+    this: usize,
+    count: u32,
+    buf: *mut u8,
+) -> u32 {
+    let orig = unsafe { gi_orig_slot(this, GI_SLOT_GET_KEY_STATE) };
+    if orig == 0 {
+        return 0;
+    }
+    type Fn_ = unsafe extern "system" fn(usize, u32, *mut u8) -> u32;
+    let f: Fn_ = unsafe { std::mem::transmute(orig) };
+    let written = unsafe { f(gi_inner(this), count, buf) };
+    if gi_block_keyboard() {
+        0
+    } else {
+        written
+    }
+}
+
+unsafe extern "system" fn gi_reading_get_gamepad_state(this: usize, out: *mut u8) -> bool {
+    let orig = unsafe { gi_orig_slot(this, GI_SLOT_GET_GAMEPAD_STATE) };
+    if orig == 0 {
+        return false;
+    }
+    type Fn_ = unsafe extern "system" fn(usize, *mut u8) -> bool;
+    let f: Fn_ = unsafe { std::mem::transmute(orig) };
+    let ok = unsafe { f(gi_inner(this), out) };
+    if ok && gi_block_gamepad() && !out.is_null() && is_valid_user_ptr(out as usize) {
+        // GameInputGamepadState is 28 bytes: buttons, triggers, sticks.
+        unsafe { std::ptr::write_bytes(out, 0, 28) };
+    }
+    ok
+}
+
+unsafe extern "system" fn hook_gameinput_create(out: *mut usize) -> i32 {
+    let orig_ptr = ORIG_GAMEINPUT_CREATE.load(Ordering::Acquire);
+    if orig_ptr == 0 {
+        return 0x8000_4001u32 as i32; // E_NOTIMPL
+    }
+    type CreateFn = unsafe extern "system" fn(*mut usize) -> i32;
+    let orig: CreateFn = unsafe { std::mem::transmute(orig_ptr) };
+    let hr = unsafe { orig(out) };
+    if hr == 0 && !out.is_null() && unsafe { *out } != 0 {
+        unsafe { *out = gi_wrap(*out, false) };
+    }
+    hr
 }
 
 /// Filters a single Sony DualSense / DualShock 4 HID input report in-place:
@@ -12094,9 +12303,10 @@ enum IatHookTarget {
     GetMessageW = 47,
     GetMessageA = 48,
     WinmmJoyGetPosEx = 49,
+    GameInputCreate = 50,
 }
 
-const ALL_IAT_TARGETS: [IatHookTarget; 50] = [
+const ALL_IAT_TARGETS: [IatHookTarget; 51] = [
     IatHookTarget::GetAsyncKeyState,
     IatHookTarget::GetKeyState,
     IatHookTarget::GetKeyboardState,
@@ -12147,6 +12357,7 @@ const ALL_IAT_TARGETS: [IatHookTarget; 50] = [
     IatHookTarget::GetMessageW,
     IatHookTarget::GetMessageA,
     IatHookTarget::WinmmJoyGetPosEx,
+    IatHookTarget::GameInputCreate,
 ];
 
 impl IatHookTarget {
@@ -12210,7 +12421,8 @@ impl IatHookTarget {
             | Self::Sdl2GetJoystickButton
             | Self::Sdl3GetJoystickAxis
             | Self::Sdl2GetJoystickAxis
-            | Self::WinmmJoyGetPosEx => true,
+            | Self::WinmmJoyGetPosEx
+            | Self::GameInputCreate => true,
         }
     }
 
@@ -12481,6 +12693,11 @@ impl IatHookTarget {
                 hook_winmm_joy_get_pos_ex as *const () as usize,
                 "winmm.dll!joyGetPosEx",
             ),
+            Self::GameInputCreate => (
+                &ORIG_GAMEINPUT_CREATE,
+                hook_gameinput_create as *const () as usize,
+                "gameinput.dll!#1 (GameInputCreate)",
+            ),
         }
     }
 }
@@ -12613,6 +12830,9 @@ fn match_iat_by_ordinal(dll_lower: &str, ordinal: u16) -> Option<IatHookTarget> 
         ("xinput1_3.dll", 2) => Some(IatHookTarget::XInput13),
         ("xinput1_3.dll", 100) => Some(IatHookTarget::XInput13Ex),
         ("xinput9_1_0.dll", 4) => Some(IatHookTarget::XInput910),
+        // gameinput.dll ordinal #1 = GameInputCreate (Tequila Native / Vodka Continued
+        // Native feed the engine through this slot; mods may chain or replace it).
+        ("gameinput.dll", 1) => Some(IatHookTarget::GameInputCreate),
         _ => None,
     }
 }
@@ -13198,6 +13418,7 @@ fn hook_module_input_iat_phases(base: usize, phases: u8, allow_file_io: bool) ->
                     | "hid.dll"
                     | "winmm.dll"
                     | "winmmbase.dll"
+                    | "gameinput.dll"
             )
         {
             continue;
@@ -13240,6 +13461,7 @@ fn hook_module_input_iat_phases(base: usize, phases: u8, allow_file_io: bool) ->
                 | "winmmbase.dll"
                 | "sdl3.dll"
                 | "sdl2.dll"
+                | "gameinput.dll"
         ) {
             continue;
         }
