@@ -25975,8 +25975,9 @@ mod tests {
         s.current_op = 0;
 
         // First mouse move hovers row 2 cleanly and records cursor position.
-        let menu_x = ((0.06 + s.cfg.menu_pos_x) * 1920.0).round() as i32 + 40;
-        let row2_y = ((0.159 + s.cfg.menu_pos_y) * 1080.0).round() as i32 + 38 * 2 + 10;
+        let m = crate::render::menu_panel_metrics(&s.cfg, 14);
+        let menu_x = m.menu_x + 40;
+        let row2_y = m.list_y + m.row_h * 2 + 10;
         s.handle_mouse(menu_x, row2_y, false, false, 0);
         assert_eq!(s.current_op, 2);
 

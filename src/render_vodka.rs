@@ -23,7 +23,7 @@ use super::{
 // ---------------------------------------------------------------- palette
 
 const ORANGE: Rgba = Rgba::new(255, 106, 0, 255);
-const PANEL: Rgba = Rgba::new(8, 8, 10, 175);
+const PANEL: Rgba = Rgba::new(8, 8, 10, 168);
 const PANEL_EDGE: Rgba = Rgba::new(255, 255, 255, 70);
 const TEXT: Rgba = Rgba::new(245, 245, 247, 255);
 const TEXT_MUTED: Rgba = Rgba::new(245, 245, 247, 150);
@@ -34,8 +34,8 @@ const HAIRLINE: Rgba = Rgba::new(255, 255, 255, 42);
 const PILL_DARK: Rgba = Rgba::new(255, 255, 255, 20);
 const PILL_LIGHT: Rgba = Rgba::new(8, 8, 10, 24);
 
-const RADIUS: f32 = 12.0;
-const PAD_X: i32 = 24;
+const RADIUS: f32 = 14.0;
+const PAD_X: i32 = 22;
 
 // ----------------------------------------------------------------- layout
 
@@ -143,12 +143,12 @@ impl MenyooRenderer {
         let x = lay.x + PAD_X;
         // Orange logo square + wordmark, like the Vodka overlay.
         self.canvas
-            .fill_rounded_rect(x, lay.header_y + 16, 20, 20, 4.0, ORANGE);
+            .fill_rounded_rect(x, lay.header_y + 14, 20, 20, 4.0, ORANGE);
         self.text.draw(
             &mut self.canvas,
             "M",
             x + 5,
-            lay.header_y + 18,
+            lay.header_y + 16,
             MenuFont::Arial,
             14,
             true,
@@ -159,7 +159,7 @@ impl MenyooRenderer {
             &mut self.canvas,
             "M E N Y O O",
             x + 28,
-            lay.header_y + 18,
+            lay.header_y + 16,
             MenuFont::Arial,
             15,
             true,
@@ -171,8 +171,8 @@ impl MenyooRenderer {
         self.text.draw(
             &mut self.canvas,
             "0.8.0",
-            lay.x + lay.w - PAD_X - 34,
-            lay.header_y + 19,
+            lay.x + lay.w - 86,
+            lay.header_y + 17,
             MenuFont::Arial,
             12,
             false,
@@ -188,23 +188,24 @@ impl MenyooRenderer {
             &mut self.text,
             &title,
             MenuFont::Arial,
-            20,
+            19,
             true,
-            (search_bx - x - 12).max(80),
+            (lay.w - PAD_X * 2).max(80),
         );
         self.text.draw(
             &mut self.canvas,
             &title,
             x,
-            lay.header_y + 48,
+            lay.header_y + 44,
             MenuFont::Arial,
-            20,
+            19,
             true,
             TEXT,
             None,
         );
 
-        // Breadcrumb, small muted line under the title.
+        // Breadcrumb: small muted text right-aligned on the title line,
+        // like "Leonida" beside the title in the validated preview.
         if let Some(crumb) = state.breadcrumb_trail() {
             let crumb = fit_text_ellipsis(
                 &mut self.text,
@@ -212,13 +213,14 @@ impl MenyooRenderer {
                 MenuFont::Arial,
                 11,
                 false,
-                (lay.w - PAD_X * 2).max(80),
+                120,
             );
+            let (cw, _) = self.text.measure(&crumb, MenuFont::Arial, 11, false);
             self.text.draw(
                 &mut self.canvas,
                 &crumb,
-                x,
-                lay.header_y + lay.banner_h - 22,
+                lay.x + lay.w - PAD_X - cw,
+                lay.header_y + 48,
                 MenuFont::Arial,
                 11,
                 false,
@@ -226,6 +228,7 @@ impl MenyooRenderer {
                 None,
             );
         }
+        let _ = search_bx;
 
         // Orange frametime line under the header.
         self.canvas.fill_rect(
@@ -262,10 +265,10 @@ impl MenyooRenderer {
             let py = ry + 2;
             let pw = lay.w - 16;
             let ph = lay.row_h - 4;
-            self.canvas.fill_rounded_rect(px, py, pw, ph, 6.0, SELECTION);
+            self.canvas.fill_rounded_rect(px, py, pw, ph, 8.0, SELECTION);
             // Orange signature bar on the selection's left edge.
             self.canvas
-                .fill_rounded_rect(px, py, 4, ph, 2.0, ORANGE);
+                .fill_rounded_rect(px, py, 5, ph, 2.0, ORANGE);
         }
 
         let text_col = if sel { SELECTION_TEXT } else { TEXT };
@@ -277,7 +280,7 @@ impl MenyooRenderer {
         let span_left = if icon.is_some() { lay.x + 44 } else { lay.x + PAD_X };
 
         let label_tr = crate::i18n::tr(&item.label);
-        let (raw_label_w, _) = self.text.measure(&label_tr, MenuFont::Arial, lay.font_label, sel);
+        let (raw_label_w, _) = self.text.measure(&label_tr, MenuFont::Arial, lay.font_label, true);
         let max_right_w =
             compute_right_control_max_w(lay.w, span_left, right_edge, raw_label_w, 10);
         let (right_reserved, right_fitted) = self.vodka_right_reserve(lay, item, sel, max_right_w);
@@ -290,7 +293,7 @@ impl MenyooRenderer {
                 &label_tr,
                 MenuFont::Arial,
                 lay.font_label,
-                sel,
+                true,
                 max_label_w,
             )
         } else {
@@ -299,7 +302,7 @@ impl MenyooRenderer {
                 &label_tr,
                 MenuFont::Arial,
                 lay.font_label,
-                sel,
+                true,
                 max_label_w,
             )
         };
@@ -314,7 +317,7 @@ impl MenyooRenderer {
         // Two-line row: label on top, muted description underneath.
         let desc = crate::i18n::tr(&item.description);
         let has_desc = !desc.trim().is_empty();
-        let (_, lh) = self.text.measure(&label, MenuFont::Arial, lay.font_label, sel);
+        let (_, lh) = self.text.measure(&label, MenuFont::Arial, lay.font_label, true);
         let label_y = if has_desc { ry + 5 } else { ry + (lay.row_h - lh) / 2 };
         self.text.draw(
             &mut self.canvas,
@@ -323,7 +326,7 @@ impl MenyooRenderer {
             label_y,
             MenuFont::Arial,
             lay.font_label,
-            sel,
+            true,
             text_col,
             None,
         );

@@ -7458,9 +7458,8 @@ mod tests {
         assert!(non_zero > 50_000, "expected substantial Menyoo UI coverage, got {non_zero}");
 
         // Verify mouse hit-testing moves selection onto row 4 (Weapon Options) cleanly.
-        let menu_x = ((0.06 + state.cfg.menu_pos_x) * CANVAS_W as f32).round() as i32;
-        let list_y = ((0.159 + state.cfg.menu_pos_y) * CANVAS_H as f32).round() as i32;
-        state.handle_mouse(menu_x + 120, list_y + 4 * 38 + 15, false, false, 0);
+        let m = crate::render::menu_panel_metrics(&state.cfg, 14);
+        state.handle_mouse(m.menu_x + 120, m.list_y + 4 * m.row_h + 15, false, false, 0);
         assert_eq!(state.current_op, 4);
 
         // Verify PostFxParams bypass when stock and active when thermal/graded.

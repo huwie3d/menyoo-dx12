@@ -4903,621 +4903,11 @@ impl MenyooRenderer {
     }
 
     fn draw_menu_panel(&mut self, state: &MenyooState, items: &[MenuItem], phase: f32, now: Instant) {
-        // Vodka Glass renderer, always. The legacy classic/modern paths are
-        // dead: no config flag can bring the old look back.
+        // Our own menu, from scratch: one renderer, one DA. The legacy
+        // classic/modern panels are gone; no config flag brings them back.
         self.draw_menu_panel_vodka(state, items, phase, now);
-        if true {
-            return;
-        }
-        let cfg = &state.cfg;
-        let total = items.len();
-        let visible_rows = total.min(MENU_MAXOP);
-
-        let has_custom_header = self
-            .custom_header
-            .resolve(&cfg.custom_header_path, &state.stuff_dir)
-            .is_some();
-        let shop_banner = if !has_custom_header && cfg.category_banners && !cfg.rainbow_mode {
-            match state.current_sub {
-                SubmenuId::WeaponOptions
-                | SubmenuId::WeaponAttachments
-                | SubmenuId::WeaponFunMods
-                | SubmenuId::WeaponLoadouts
-                | SubmenuId::SavedWeaponLoadouts => Some(1u8),
-                SubmenuId::VehicleCustoms
-                | SubmenuId::VehicleLscMods
-                | SubmenuId::VehicleExtras
-                | SubmenuId::VehicleDoors
-                | SubmenuId::SavedVehicles
-                | SubmenuId::VehicleTechSystems => Some(2u8),
-                SubmenuId::VehicleSpawner => Some(3u8),
-                _ => None,
-            }
-        } else {
-            None
-        };
-        let m = menu_panel_metrics_for_width(
-            cfg,
-            visible_rows,
-            shop_banner.is_some(),
-            self.canvas.logical_w(),
-        );
-        let menu_w = m.menu_w;
-        let banner_h = m.banner_h;
-        let lower_stripe_h = m.lower_stripe_h;
-        let row_h = m.row_h;
-        let footer_h = m.footer_h;
-        let menu_x = m.menu_x;
-        let list_y = m.list_y;
-
-        let raw_title = state.current_title();
-        let title = crate::i18n::tr(&raw_title);
-        let header_y = if let Some(kind) = shop_banner {
-            // Shop artwork sits at y_center = 0.0989 (top = list_y - banner_h - lower_stripe_h)
-            let shop_y = list_y - banner_h - lower_stripe_h;
-            self.draw_category_banner_art(menu_x, shop_y, menu_w, banner_h, kind);
-            let stripe_y = list_y - lower_stripe_h;
-            self.canvas.fill_gradient_nav(
-                menu_x,
-                stripe_y,
-                menu_w,
-                lower_stripe_h,
-                cfg.titlebox,
-                cfg.gradients,
-            );
-            let stripe_px = m.font_footer_px;
-            let stripe_title = fit_text_ellipsis(
-                &mut self.text,
-                &title,
-                cfg.font_title,
-                stripe_px,
-                true,
-                menu_w - 16,
-            );
-            let (tw, th) = self.text.measure(&stripe_title, cfg.font_title, stripe_px, true);
-            self.text.draw(
-                &mut self.canvas,
-                &stripe_title,
-                menu_x + (menu_w - tw) / 2,
-                stripe_y + (lower_stripe_h - th) / 2,
-                cfg.font_title,
-                stripe_px,
-                true,
-                cfg.titletext,
-                None,
-            );
-            shop_y
-        } else {
-            let hy = list_y - banner_h;
-            self.canvas.fill_gradient_nav(
-                menu_x,
-                hy,
-                menu_w,
-                banner_h,
-                cfg.titlebox,
-                cfg.gradients,
-            );
-            let (search_bx, _, _, _) = state.header_search_button_rect_for(visible_rows);
-            let breadcrumb_opt = state.breadcrumb_trail();
-            if let Some(img) = self
-                .custom_header
-                .resolve(&cfg.custom_header_path, &state.stuff_dir)
-            {
-                let (iw, ih) = (img.width, img.height);
-                // Blit custom header banner edge-to-edge with centered aspect-fill cropping.
-                let Self { custom_header, canvas, .. } = self;
-                if let Some(dec) = custom_header.decoded.as_ref() {
-                    canvas.blit_argb_top_rounded_cover(
-                        menu_x,
-                        hy,
-                        menu_w,
-                        banner_h,
-                        0.0,
-                        iw,
-                        ih,
-                        &dec.pixels,
-                    );
-                }
-            } else {
-                if cfg.titlebox_globe {
-                    self.canvas
-                        .draw_titlebox_glare(menu_x, hy, menu_w, banner_h, phase);
-                }
-                let title_lay = layout_header_title_scaled(
-                    &mut self.text,
-                    &title,
-                    cfg.font_title,
-                    menu_x,
-                    menu_w,
-                    cfg.centre_title,
-                    search_bx,
-                    false,
-                    cfg.menu_scale,
-                );
-                let ty = hy + (banner_h - title_lay.th) / 2 + if breadcrumb_opt.is_some() { -5 } else { 3 };
-                let outline = if cfg.titletext.r > 240 && cfg.titletext.g > 240 && cfg.titletext.b > 240 {
-                    Some((Rgba::new(0, 0, 0, 235), if title_lay.px >= 34 { 2 } else { 1 }))
-                } else {
-                    None
-                };
-                self.text.draw(
-                    &mut self.canvas,
-                    &title_lay.text,
-                    title_lay.tx,
-                    ty,
-                    cfg.font_title,
-                    title_lay.px,
-                    true,
-                    cfg.titletext,
-                    outline,
-                );
-            }
-            if let Some(ref crumb) = breadcrumb_opt {
-                let crumb_max_w = (search_bx - 14 - (menu_x + 12)).max(72);
-                let crumb_lbl = fit_text_ellipsis(
-                    &mut self.text,
-                    crumb,
-                    MenuFont::Arial,
-                    11,
-                    true,
-                    crumb_max_w,
-                );
-                let (cw, ch) = self.text.measure(&crumb_lbl, MenuFont::Arial, 11, true);
-                let cx = if cfg.centre_title {
-                    let ideal = menu_x + (menu_w - cw) / 2;
-                    if ideal + cw <= search_bx - 12 && ideal >= menu_x + 10 {
-                        ideal
-                    } else {
-                        menu_x + 10
-                    }
-                } else {
-                    menu_x + 10
-                };
-                if has_custom_header {
-                    let pill_w = cw + 16;
-                    let pill_h = (ch + 4).max(16);
-                    let px = (cx - 8).max(menu_x + 6);
-                    let py = hy + banner_h - pill_h - 4;
-                    self.canvas.fill_rounded_rect(
-                        px,
-                        py,
-                        pill_w,
-                        pill_h,
-                        (pill_h as f32) * 0.5,
-                        Rgba::new(6, 12, 24, 195),
-                    );
-                }
-                self.text.draw(
-                    &mut self.canvas,
-                    &crumb_lbl,
-                    cx,
-                    hy + banner_h - ch - 5,
-                    MenuFont::Arial,
-                    11,
-                    true,
-                    Rgba::new(235, 242, 250, 235),
-                    Some((Rgba::new(0, 0, 0, 190), 1)),
-                );
-            }
-            hy
-        };
-
-        // Clickable animated Magnifying Glass Search Button inside Classic header banner!
-        self.draw_header_search_button(
-            state,
-            visible_rows,
-            menu_x,
-            menu_w,
-            header_y,
-            banner_h,
-            cfg.accent,
-            false,
-            now,
-        );
-
-        // --- OPTIONS BACKGROUND (`CommonMenu/Gradient_Bgd`) ---
-        let list_h = (visible_rows as i32) * row_h;
-        self.canvas
-            .fill_gradient_bg(menu_x, list_y, menu_w, list_h, cfg.bg, cfg.gradients);
-
-        // Resolve effective selection index cleanly so out-of-bounds cursors & section breaks never break highlight or counts!
-        let eff_op = resolve_effective_op(items, state.current_op);
-        let (start_idx, end_idx) = compute_scroll_window(total, eff_op);
-
-        let mut selected_item: Option<&MenuItem> = None;
-        let mut selected_row_y = list_y;
-
-        for (vis_i, idx) in (start_idx..end_idx).enumerate() {
-            let item = &items[idx];
-            let ry = list_y + (vis_i as i32) * row_h;
-            let is_sel = idx == eff_op && !item.is_break;
-
-            if is_sel {
-                selected_item = Some(item);
-                selected_row_y = ry;
-                self.canvas.fill_gradient_nav(
-                    menu_x,
-                    ry,
-                    menu_w,
-                    row_h,
-                    cfg.selectionhi,
-                    cfg.gradients,
-                );
-            }
-
-            if item.is_break {
-                // Exact `AddBreak` (`Menu.cpp` lines 1407-1445): HouseScript italic, no heavy outline.
-                let brk_lbl = crate::i18n::tr(&item.label);
-                let max_brk_w = (menu_w - 20).max(60);
-                let mut brk_px = m.font_break_classic_px;
-                let (mut bw, mut bh) = self.text.measure(&brk_lbl, cfg.font_breaks, brk_px, false);
-                while bw > max_brk_w && brk_px > 14 {
-                    brk_px -= 1;
-                    let (nw, nh) = self.text.measure(&brk_lbl, cfg.font_breaks, brk_px, false);
-                    bw = nw;
-                    bh = nh;
-                }
-                let brk_shown = if bw > max_brk_w {
-                    let fitted = fit_text_ellipsis(
-                        &mut self.text,
-                        &brk_lbl,
-                        cfg.font_breaks,
-                        brk_px,
-                        false,
-                        max_brk_w,
-                    );
-                    let (nw, nh) = self.text.measure(&fitted, cfg.font_breaks, brk_px, false);
-                    bw = nw;
-                    bh = nh;
-                    fitted
-                } else {
-                    brk_lbl.into_owned()
-                };
-                let bx = if cfg.centre_breaks {
-                    menu_x + (menu_w - bw) / 2
-                } else {
-                    menu_x + 12
-                };
-                self.text.draw(
-                    &mut self.canvas,
-                    &brk_shown,
-                    bx,
-                    ry + (row_h - bh) / 2,
-                    cfg.font_breaks,
-                    brk_px,
-                    false,
-                    cfg.optionbreaks,
-                    None,
-                );
-                continue;
-            }
-
-            let row_font = if is_sel { cfg.font_selection } else { cfg.font_options };
-            let text_col = if is_sel { cfg.selectedtext } else { cfg.optiontext };
-            // Font 4 at scale 0.40 has a ~14px cap height at 1080p in real Menyoo; `Menu.cpp`
-            // line 1210 drops Font 0 (`Arial`) to 0.33.
-            let opt_px = if matches!(row_font, MenuFont::Arial) {
-                m.font_opt_arial_px
-            } else {
-                m.font_opt_other_px
-            };
-            let val_px = m.font_val_px;
-            let right_edge = menu_x + menu_w - 8;
-            let span_left = menu_x + 12;
-            let tr_label = crate::i18n::tr(&item.label);
-            let (raw_label_w, _) = self.text.measure(&tr_label, row_font, opt_px, false);
-            let max_right_w =
-                compute_right_control_max_w(menu_w, span_left, right_edge, raw_label_w, 10);
-
-            // Prepare right-side control text & reserve horizontal space so Classic labels
-            // never collide with toggles/sliders/tags or overflow the panel.
-            let (right_reserved, right_text_fitted) = match &item.right {
-                ItemRight::None => (0, None),
-                ItemRight::SubmenuArrow => {
-                    let glyph = if matches!(row_font, MenuFont::Pricedown | MenuFont::Caps) {
-                        "=="
-                    } else {
-                        ">"
-                    };
-                    let (gw, _) = self.text.measure(glyph, row_font, opt_px, false);
-                    (gw + 14, None)
-                }
-                ItemRight::ToggleGlobe(_) => (34, None),
-                ItemRight::Tick(_) => (26, None),
-                ItemRight::Slider { text, adjustable } => {
-                    let tr_val = crate::i18n::tr(text);
-                    let pad = if is_sel && *adjustable { 34 } else { 10 };
-                    let max_val_w = (max_right_w - pad).max(40);
-                    let fitted = fit_text_ellipsis(
-                        &mut self.text,
-                        &tr_val,
-                        MenuFont::Arial,
-                        val_px,
-                        false,
-                        max_val_w,
-                    );
-                    let (vw, _) = self.text.measure(&fitted, MenuFont::Arial, val_px, false);
-                    (vw + pad, Some(fitted))
-                }
-                ItemRight::Tag(tag) => {
-                    let tr_tag = crate::i18n::tr(tag);
-                    let pad = 10;
-                    let max_tag_w = (max_right_w - pad).max(40);
-                    let fitted = fit_text_ellipsis(
-                        &mut self.text,
-                        &tr_tag,
-                        MenuFont::Arial,
-                        val_px,
-                        false,
-                        max_tag_w,
-                    );
-                    let (vw, _) = self.text.measure(&fitted, MenuFont::Arial, val_px, false);
-                    (vw + pad, Some(fitted))
-                }
-            };
-
-            let span_right = (right_edge - right_reserved - 6).max(span_left + 48);
-            let max_label_w = (span_right - span_left).max(48);
-            let label_shown = if item.fav_idx.is_some() {
-                fit_text_preserving_bracket_suffix(
-                    &mut self.text,
-                    &tr_label,
-                    row_font,
-                    opt_px,
-                    false,
-                    max_label_w,
-                )
-            } else {
-                fit_text_ellipsis(
-                    &mut self.text,
-                    &tr_label,
-                    row_font,
-                    opt_px,
-                    false,
-                    max_label_w,
-                )
-            };
-            let (lw, lh) = self.text.measure(&label_shown, row_font, opt_px, false);
-            let lx = compute_row_text_x(span_left, span_right, lw, cfg.centre_options);
-            let ly = ry + (row_h - lh) / 2;
-            self.text.draw(
-                &mut self.canvas,
-                &label_shown,
-                lx,
-                ly,
-                row_font,
-                opt_px,
-                false,
-                text_col,
-                None,
-            );
-
-            // Right-side indicator (Submenu `"  ~b~>"`, `rankglobe_21x21_colour`, Tick, `< Value >`, Tag).
-            let cy = ry as f32 + row_h as f32 * 0.5;
-            match &item.right {
-                ItemRight::None => {}
-                ItemRight::SubmenuArrow => {
-                    // Exact `Menu.cpp` lines 1216-1235: `"  ~b~>"` (or `"  ~b~=="` for Pricedown/Caps)
-                    // in native GTA `HUD_COLOUR_BLUE` (93, 182, 229)!
-                    let glyph = if matches!(row_font, MenuFont::Pricedown | MenuFont::Caps) {
-                        "=="
-                    } else {
-                        ">"
-                    };
-                    let arrow_col = Rgba::new(93, 182, 229, 255);
-                    self.text.draw(
-                        &mut self.canvas,
-                        glyph,
-                        lx + lw + 10,
-                        ly,
-                        row_font,
-                        opt_px,
-                        false,
-                        arrow_col,
-                        None,
-                    );
-                }
-                ItemRight::ToggleGlobe(on) => {
-                    // `Menu.cpp` lines 1300-1315: centre sits 0.002 + 0.011 (25px) in from the edge.
-                    self.canvas
-                        .draw_rank_globe((right_edge - 17) as f32, cy, 10.5, *on);
-                }
-                ItemRight::Tick(active) => {
-                    if *active {
-                        self.canvas.draw_tick(
-                            (right_edge - 12) as f32,
-                            cy,
-                            9.5,
-                            if is_sel {
-                                cfg.selectedtext
-                            } else {
-                                cfg.optiontext
-                            },
-                        );
-                    }
-                }
-                ItemRight::Slider { text, adjustable } => {
-                    let shown = right_text_fitted.as_deref().unwrap_or(text.as_str());
-                    let (vw, vh) = self.text.measure(shown, MenuFont::Arial, val_px, false);
-                    let vy = ry + (row_h - vh) / 2;
-                    if is_sel && *adjustable {
-                        let vx = right_edge - vw - 16;
-                        self.canvas.draw_chevron((vx - 9) as f32, cy, 5.5, 2, text_col);
-                        self.text.draw(
-                            &mut self.canvas,
-                            shown,
-                            vx,
-                            vy,
-                            MenuFont::Arial,
-                            val_px,
-                            false,
-                            text_col,
-                            None,
-                        );
-                        self.canvas.draw_chevron((right_edge - 6) as f32, cy, 5.5, 3, text_col);
-                    } else {
-                        self.text.draw(
-                            &mut self.canvas,
-                            shown,
-                            right_edge - vw - 4,
-                            vy,
-                            MenuFont::Arial,
-                            val_px,
-                            false,
-                            text_col,
-                            None,
-                        );
-                    }
-                }
-                ItemRight::Tag(tag) => {
-                    let shown = right_text_fitted.as_deref().unwrap_or(tag.as_str());
-                    let (vw, vh) = self.text.measure(shown, MenuFont::Arial, val_px, false);
-                    let col = if is_sel { cfg.selectedtext } else { cfg.optiontext };
-                    self.text.draw(
-                        &mut self.canvas,
-                        shown,
-                        right_edge - vw - 4,
-                        ry + (row_h - vh) / 2,
-                        MenuFont::Arial,
-                        val_px,
-                        false,
-                        col,
-                        None,
-                    );
-                }
-            }
-        }
-
-        // --- THIN WHITE LINE OVER FOOTER (`Menu.cpp` lines 449-453, exact 1px white rule) ---
-        let footer_y = list_y + list_h;
-        if cfg.thin_line_over_footer {
-            self.canvas
-                .fill_rect(menu_x, footer_y, menu_w, 1, Rgba::new(255, 255, 255, 255));
-        }
-
-        // --- FOOTER / SCROLLER BAR (clean by default; keeps `MENYOO DX12` credited when custom header active) ---
-        self.canvas.fill_gradient_nav(
-            menu_x,
-            footer_y + i32::from(cfg.thin_line_over_footer),
-            menu_w,
-            footer_h - i32::from(cfg.thin_line_over_footer),
-            cfg.titlebox,
-            cfg.gradients,
-        );
-
-        if has_custom_header {
-            let credit = "MENYOO DX12";
-            let credit_px = (m.font_footer_px - 1).clamp(11, 15);
-            let (_, ch) = self.text.measure(credit, MenuFont::Arial, credit_px, true);
-            self.text.draw(
-                &mut self.canvas,
-                credit,
-                menu_x + 12,
-                footer_y + (footer_h - ch) / 2,
-                MenuFont::Arial,
-                credit_px,
-                true,
-                cfg.optioncount,
-                None,
-            );
-        }
-
-        // Centered `shop_arrows_upANDdown` (two outline chevrons) only when the list scrolls.
-        if total > MENU_MAXOP {
-            let fcx = (menu_x + menu_w / 2) as f32;
-            let fcy = footer_y as f32 + footer_h as f32 * 0.5;
-            self.canvas.draw_scroll_arrows(fcx, fcy, cfg.optioncount);
-        }
-
-        // Right-aligned option count (`1 / 10`, or `0 / 0` when empty) scaled cleanly with `MenuMetrics`.
-        let count_str = if total == 0 {
-            "0 / 0".to_owned()
-        } else {
-            format!("{} / {}", eff_op.min(total - 1) + 1, total)
-        };
-        let (cw, ch) = self.text.measure(&count_str, MenuFont::Arial, m.font_footer_px, false);
-        self.text.draw(
-            &mut self.canvas,
-            &count_str,
-            menu_x + menu_w - cw - 8,
-            footer_y + (footer_h - ch) / 2,
-            MenuFont::Arial,
-            m.font_footer_px,
-            false,
-            cfg.optioncount,
-            None,
-        );
-
-        // --- OPTIONAL DESCRIPTION BAR (ON by default for fresh installs; wraps cleanly up to 3 lines!) ---
-        if cfg.show_description_bar
-            && let Some(sel) = selected_item
-            && !sel.description.is_empty()
-        {
-            let max_desc_w = (menu_w - 20).max(80);
-            let desc_px = m.font_val_px;
-            let desc_lh = (desc_px + 3).max(14);
-            let desc_tr = crate::i18n::tr(&sel.description);
-            let lines = wrap_text_max_lines(&mut self.text, &desc_tr, MenuFont::Arial, desc_px, max_desc_w, 3);
-            let desc_h = 12 + (lines.len() as i32) * desc_lh;
-            let mut desc_y = footer_y + footer_h + 4;
-            if desc_y + desc_h > CANVAS_H as i32 - 8 {
-                desc_y = (header_y - desc_h - 6).max(8);
-            }
-            self.canvas
-                .fill_rect(menu_x, desc_y, menu_w, desc_h, Rgba::new(0, 0, 0, 195));
-            self.canvas
-                .fill_rect(menu_x, desc_y, menu_w, 2, cfg.titlebox);
-            for (li, line) in lines.iter().enumerate() {
-                self.text.draw(
-                    &mut self.canvas,
-                    line,
-                    menu_x + 10,
-                    desc_y + 6 + (li as i32) * desc_lh,
-                    MenuFont::Arial,
-                    desc_px,
-                    false,
-                    Rgba::new(240, 240, 240, 245),
-                    None,
-                );
-            }
-        }
-
-        // --- FLOATING COLOUR PREVIEW SWATCH (`Menu.cpp` lines 1703-1717: exact 192x96 swatch!) ---
-        if let Some(sel) = selected_item
-            && let Some(prev) = sel.preview_colour
-        {
-            let sw = 192i32; // 0.10 * 1920
-            let sh = 96i32;  // 0.0889 * 1080
-            let sx = if menu_x + menu_w + sw + 32 < self.canvas.logical_w() as i32 {
-                menu_x + menu_w + 27
-            } else {
-                (menu_x - sw - 27).max(12)
-            };
-            let sy = selected_row_y.clamp(header_y, CANVAS_H as i32 - sh - 24);
-            self.canvas
-                .fill_rect(sx - 3, sy - 3, sw + 6, sh + 6, Rgba::new(0, 0, 0, 212));
-            self.canvas
-                .fill_rect(sx, sy, sw, sh, Rgba::new(prev.r, prev.g, prev.b, 255));
-        } else if cfg.show_previews
-            && let Some(sel) = selected_item
-            && let Some(spec) = sel.preview_spec.as_ref()
-        {
-            self.draw_preview_card(state, spec, menu_x, header_y, menu_w);
-        }
     }
 
-    /// Modern Revamp rounded glass card renderer (`cfg.modern_ui == true`).
-    /// Preserves exact `(menu_x, list_y, menu_w=384, row_h=38)` row hit-testing coordinates
-    /// while rendering an anti-aliased SDF rounded card with soft ambient drop shadow,
-    /// diagonal theme gradient header/footer, inset rounded selection pill, glowing emerald
-    /// toggles, and crisp theme-tinted outer border glow across all 16 built-in themes.
-    /// Renders the clickable animated Magnifying Glass Search Button inside the Menyoo header
-    /// (both Modern Revamp & Classic UI) using exact `state.header_search_button_rect()` coordinates:
-    /// - Frosted circular glass pill (`r = 17 px`) with smooth hover brighten & accent rim glow.
-    /// - Custom analytical SDF Magnifying Glass with hover scale (`1.0 -> 1.14x`), `-12°` tilt,
-    ///   specular lens glint, and crisp shadow contrast across all 1 theme.
-    /// - Expanding quadratic-fade click ripple halo (`17 -> 33 px` over `0.38s`) + spring bounce.
-    /// - Subtle diagonal welcome glint shimmer (`0.85s` on menu open) + compact hover `"Ctrl+F"` pill.
     fn draw_header_search_button(
         &mut self,
         state: &MenyooState,
@@ -10682,7 +10072,7 @@ impl MenuMetrics {
     pub const fn search_button_rect(&self) -> (i32, i32, i32, i32) {
         (
             self.menu_x + self.menu_w - self.search_btn_right_inset,
-            self.header_y + (self.banner_h - self.search_btn_size) / 2,
+            self.header_y + 10,
             self.search_btn_size,
             self.search_btn_size,
         )
@@ -10757,9 +10147,15 @@ pub(crate) fn compute_preview_card_rect(
 pub fn menu_panel_metrics_for_width(
     cfg: &crate::config::MenyooConfig,
     visible_rows: usize,
-    has_shop_banner: bool,
+    _has_shop_banner: bool,
     canvas_w: usize,
 ) -> MenuMetrics {
+    // Vodka Glass geometry, from scratch: panel anchored to the RIGHT edge
+    // like the validated preview, ~20% from the top, dense two-line rows.
+    // Shared 1:1 by the renderer and mouse hit-testing, so clicks always
+    // land on the row that is drawn. `menu_pos_x` slides the panel left
+    // from its right anchor (0 = docked right); `menu_pos_y` shifts it
+    // vertically. No theme/config colour or layout branch exists anymore.
     let raw_scale = if cfg.menu_scale.is_finite() {
         cfg.menu_scale.clamp(0.75, 1.40)
     } else {
@@ -10770,110 +10166,52 @@ pub fn menu_panel_metrics_for_width(
     };
     let cw = (canvas_w.clamp(CANVAS_W, MAX_LOGICAL_CANVAS_W)) as i32;
     let vis_rows = visible_rows.min(MENU_MAXOP) as i32;
-    // Leonida refonte: wider card, taller two-line rows (label + description).
-    let menu_w = s(440, 330, 620);
-    let row_h = s(48, 36, 64);
+    let menu_w = s(404, 304, 566);
+    let row_h = s(44, 34, 60);
     let list_h = vis_rows * row_h;
-    let menu_x = if cw == CANVAS_W as i32 {
-        (((0.06 + cfg.menu_pos_x) * CANVAS_W as f32).round() as i32)
-            .clamp(16, cw - menu_w - 16)
-    } else {
-        // Keep identical physical left-edge inset (~115 logical px) at default `menu_pos_x == 0.0`
-        // while letting positive `menu_pos_x` travel smoothly all the way to the right ultrawide edge!
-        let base_left = 0.06 * CANVAS_W as f32;
-        let span = if cfg.menu_pos_x >= 0.0 {
-            let std_right = (CANVAS_W as f32 - menu_w as f32 - 16.0 - base_left).max(1.0);
-            let uw_right = (cw as f32 - menu_w as f32 - 16.0 - base_left).max(std_right);
-            cfg.menu_pos_x * (CANVAS_W as f32) * (uw_right / std_right)
-        } else {
-            cfg.menu_pos_x * (CANVAS_W as f32)
-        };
-        (base_left + span).round() as i32
-    }
-    .clamp(16, (cw - menu_w - 16).max(16));
-    let search_btn_size = s(34, 26, 48);
-    let search_btn_right_inset = s(46, 36, 66);
-
-    if cfg.modern_ui {
-        let pad_v = s(8, 5, 12);
-        let banner_h = s(104, 78, 140);
-        let footer_h = s(44, 34, 60);
-        let min_list_y = banner_h + pad_v + 12;
-        let max_list_y = (CANVAS_H as i32 - list_h - pad_v - footer_h - 16).max(min_list_y);
-        let list_y = (((0.159 + cfg.menu_pos_y) * CANVAS_H as f32).round() as i32)
-            .clamp(min_list_y, max_list_y);
-        let body_y = list_y - pad_v;
-        let body_h = list_h + pad_v * 2;
-        let header_y = body_y - banner_h;
-        let footer_y = body_y + body_h;
-        let card_h = (footer_y + footer_h) - header_y;
-        MenuMetrics {
-            scale_pct: (raw_scale * 100.0).round() as u32,
-            menu_x,
-            menu_w,
-            row_h,
-            banner_h,
-            lower_stripe_h: s(22, 16, 32),
-            footer_h,
-            pad_v,
-            list_y,
-            list_h,
-            body_y,
-            body_h,
-            header_y,
-            footer_y,
-            card_h,
-            search_btn_size,
-            search_btn_right_inset,
-            font_opt_arial_px: s(15, 12, 21),
-            font_opt_other_px: s(19, 14, 26),
-            font_val_px: s(13, 10, 18),
-            font_tag_px: s(14, 11, 20),
-            font_break_classic_px: s(21, 15, 29),
-            font_break_modern_px: s(12, 10, 17),
-            font_footer_px: s(12, 10, 17),
-        }
-    } else {
-        let banner_h = s(90, 66, 128);
-        let lower_stripe_h = s(22, 16, 32);
-        let footer_h = s(37, 28, 52);
-        let min_list_y = banner_h + lower_stripe_h + 12;
-        let max_list_y = (CANVAS_H as i32 - list_h - footer_h - 16).max(min_list_y);
-        let list_y = (((0.159 + cfg.menu_pos_y) * CANVAS_H as f32).round() as i32)
-            .clamp(min_list_y, max_list_y);
-        let header_y = if has_shop_banner {
-            list_y - banner_h - lower_stripe_h
-        } else {
-            list_y - banner_h
-        };
-        let footer_y = list_y + list_h;
-        let card_h = (footer_y + footer_h) - header_y;
-        MenuMetrics {
-            scale_pct: (raw_scale * 100.0).round() as u32,
-            menu_x,
-            menu_w,
-            row_h,
-            banner_h,
-            lower_stripe_h,
-            footer_h,
-            pad_v: 0,
-            list_y,
-            list_h,
-            body_y: list_y,
-            body_h: list_h,
-            header_y,
-            footer_y,
-            card_h,
-            search_btn_size,
-            search_btn_right_inset,
-            font_opt_arial_px: s(17, 13, 24),
-            font_opt_other_px: s(21, 15, 29),
-            font_val_px: s(15, 11, 21),
-            font_tag_px: s(15, 11, 21),
-            font_break_classic_px: s(21, 15, 29),
-            font_break_modern_px: s(12, 10, 17),
-            font_footer_px: s(16, 12, 22),
-        }
+    let right_margin = s(56, 24, 96);
+    let pos_x = if cfg.menu_pos_x.is_finite() { cfg.menu_pos_x } else { 0.0 };
+    let menu_x = (cw - menu_w - right_margin - (pos_x * CANVAS_W as f32).round() as i32)
+        .clamp(16, (cw - menu_w - 16).max(16));
+    let banner_h = s(92, 70, 124);
+    let footer_h = s(40, 30, 54);
+    let pad_v = s(6, 4, 10);
+    let pos_y = if cfg.menu_pos_y.is_finite() { cfg.menu_pos_y } else { 0.0 };
+    let min_header_y = 12;
+    let max_header_y = (CANVAS_H as i32 - banner_h - pad_v * 2 - list_h - footer_h - 12)
+        .max(min_header_y);
+    let header_y = (((0.20 + pos_y) * CANVAS_H as f32).round() as i32)
+        .clamp(min_header_y, max_header_y);
+    let body_y = header_y + banner_h;
+    let list_y = body_y + pad_v;
+    let body_h = list_h + pad_v * 2;
+    let footer_y = body_y + body_h;
+    let card_h = (footer_y + footer_h) - header_y;
+    MenuMetrics {
+        scale_pct: (raw_scale * 100.0).round() as u32,
+        menu_x,
+        menu_w,
+        row_h,
+        banner_h,
+        lower_stripe_h: 0,
+        footer_h,
+        pad_v,
+        list_y,
+        list_h,
+        body_y,
+        body_h,
+        header_y,
+        footer_y,
+        card_h,
+        search_btn_size: s(28, 22, 38),
+        search_btn_right_inset: s(40, 32, 54),
+        font_opt_arial_px: s(14, 11, 19),
+        font_opt_other_px: s(18, 13, 24),
+        font_val_px: s(12, 10, 16),
+        font_tag_px: s(12, 10, 16),
+        font_break_classic_px: s(12, 10, 16),
+        font_break_modern_px: s(11, 9, 15),
+        font_footer_px: s(11, 9, 15),
     }
 }
 
@@ -12192,8 +11530,10 @@ mod tests {
             // Exact legacy 1.00x geometry invariant!
             cfg.menu_scale = 1.0;
             let m1 = menu_panel_metrics(&cfg, 14);
-            assert_eq!(m1.menu_w, 440);
-            assert_eq!(m1.row_h, 48);
+            assert_eq!(m1.menu_w, 404);
+            assert_eq!(m1.row_h, 44);
+            // Right-anchored like the validated preview.
+            assert_eq!(m1.menu_x + m1.menu_w, CANVAS_W as i32 - 56);
             assert_eq!(m1.scale_pct, 100);
         }
 
