@@ -13106,6 +13106,29 @@ fn scan_enumerated_input_modules_outside_dllmain(include_ctrl: bool) {
     let count = ((needed as usize) / std::mem::size_of::<*mut c_void>()).min(mods.len());
     let self_hmod = DLL_HMODULE.load(Ordering::Relaxed);
     let main_base = unsafe { GetModuleHandleW(std::ptr::null()) as usize };
+    // Directory of the host exe (lowercase), for the beside-exe input DLL check.
+    let mut exe_dir = [0u8; 260];
+    let mut exe_dir_len = 0usize;
+    {
+        let mut wbuf = [0u16; 260];
+        let n = unsafe {
+            GetModuleFileNameW(
+                std::ptr::null_mut(),
+                wbuf.as_mut_ptr(),
+                wbuf.len() as u32,
+            ) as usize
+        };
+        if n > 0 && n < wbuf.len() {
+            for &cu in &wbuf[..n] {
+                if exe_dir_len >= exe_dir.len() { break; }
+                exe_dir[exe_dir_len] = if cu <= 0x7F { (cu as u8).to_ascii_lowercase() } else { b'?' };
+                exe_dir_len += 1;
+            }
+            while exe_dir_len > 0 && exe_dir[exe_dir_len - 1] != b'\\' && exe_dir[exe_dir_len - 1] != b'/' {
+                exe_dir_len -= 1;
+            }
+        }
+    }
     let mut wpath = [0u16; 260];
     let mut lower = [0u8; 260];
     for &h in &mods[..count] {
@@ -13135,6 +13158,42 @@ fn scan_enumerated_input_modules_outside_dllmain(include_ctrl: bool) {
         let (should_scan, allow_file_io) = should_scan_enumerated_module_path(path_str);
         if should_scan {
             hook_module_input_iat_once_ex(base, include_ctrl, allow_file_io);
+            continue;
+        }
+        // Host input DLL beside the exe (Tequila Native / Larp 0.9+ layout):
+        // the runner reads keyboard/pad in its own DLL, not in the exe, so
+        // exe-only IAT hooks never see the game's input path. Detect by
+        // behaviour: same directory as the exe, imports hid.dll or
+        // gameinput.dll, and is not a known proxy/overlay/graphics DLL.
+        let base_name = path_str.rsplit(['\\', '/']).next().unwrap_or(path_str);
+        let denied = matches!(
+            base_name,
+            "dxgi.dll" | "version.dll" | "d3d12.dll" | "d3d11.dll" | "gameinput.dll"
+                | "xinput1_4.dll" | "xinput1_3.dll" | "xinput9_1_0.dll" | "dinput8.dll"
+        ) || base_name.starts_with("sl.")
+            || base_name.starts_with("nvngx")
+            || base_name.contains("reshade")
+            || base_name.contains("optiscaler")
+            || base_name.contains("overlay")
+            || base_name.contains("discord")
+            || base_name.contains("rtss")
+            || base_name.contains("specialk")
+            || base_name.contains("streamline")
+            || base_name.contains("fsr");
+        let beside_exe = exe_dir_len > 0
+            && path_str.len() > exe_dir_len
+            && path_str.as_bytes()[..exe_dir_len] == exe_dir[..exe_dir_len]
+            && !path_str[exe_dir_len..].contains(['\\', '/']);
+        if !denied
+            && beside_exe
+            && (pe_module_imports_dll(base, "hid.dll")
+                || pe_module_imports_dll(base, "gameinput.dll"))
+        {
+            proxy_log(&format!(
+                "[Menyoo DX12] Host input DLL beside exe detected, hooking its input IAT: {}",
+                path_str
+            ));
+            hook_module_input_iat_once_ex(base, include_ctrl, true);
         }
     }
 }
@@ -13145,6 +13204,10 @@ fn scan_enumerated_input_modules_outside_dllmain(include_ctrl: bool) {
 /// unconditionally, while non-HID host runtimes & translation layers keep 100% of their disk,
 /// save, shader, and guest file-system I/O (`CreateFileW`/`ReadFile`/`CloseHandle`) untouched!
 fn pe_module_uses_direct_hid_io(base: usize) -> bool {
+    pe_module_imports_dll(base, "hid.dll")
+}
+
+fn pe_module_imports_dll(base: usize, wanted_dll: &str) -> bool {
     if base < 0x10000 || proxy_safe_read::<u16>(base) != Some(0x5A4D) {
         return false;
     }
@@ -13210,7 +13273,7 @@ fn pe_module_uses_direct_hid_io(base: usize) -> bool {
         else {
             continue;
         };
-        if dll_base == "hid.dll" {
+        if dll_base == wanted_dll {
             return true;
         }
     }
