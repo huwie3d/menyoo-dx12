@@ -23,18 +23,18 @@ use super::{
 // ---------------------------------------------------------------- palette
 
 const ORANGE: Rgba = Rgba::new(255, 106, 0, 255);
-const PANEL: Rgba = Rgba::new(8, 8, 10, 140);
+const PANEL: Rgba = Rgba::new(8, 8, 10, 175);
 const PANEL_EDGE: Rgba = Rgba::new(255, 255, 255, 70);
 const TEXT: Rgba = Rgba::new(245, 245, 247, 255);
 const TEXT_MUTED: Rgba = Rgba::new(245, 245, 247, 150);
 const SELECTION: Rgba = Rgba::new(255, 255, 255, 242);
 const SELECTION_TEXT: Rgba = Rgba::new(8, 8, 10, 255);
 const SELECTION_MUTED: Rgba = Rgba::new(8, 8, 10, 165);
-const HAIRLINE: Rgba = Rgba::new(255, 255, 255, 26);
+const HAIRLINE: Rgba = Rgba::new(255, 255, 255, 42);
 const PILL_DARK: Rgba = Rgba::new(255, 255, 255, 20);
 const PILL_LIGHT: Rgba = Rgba::new(8, 8, 10, 24);
 
-const RADIUS: f32 = 10.0;
+const RADIUS: f32 = 12.0;
 const PAD_X: i32 = 24;
 
 // ----------------------------------------------------------------- layout
@@ -157,13 +157,26 @@ impl MenyooRenderer {
         );
         self.text.draw(
             &mut self.canvas,
-            "MENYOO",
+            "M E N Y O O",
             x + 28,
             lay.header_y + 18,
             MenuFont::Arial,
             15,
             true,
             TEXT,
+            None,
+        );
+
+        // Version, muted, top right like the Vodka overlay.
+        self.text.draw(
+            &mut self.canvas,
+            "0.8.0",
+            lay.x + lay.w - PAD_X - 34,
+            lay.header_y + 19,
+            MenuFont::Arial,
+            12,
+            false,
+            TEXT_MUTED,
             None,
         );
 
@@ -175,7 +188,7 @@ impl MenyooRenderer {
             &mut self.text,
             &title,
             MenuFont::Arial,
-            22,
+            20,
             true,
             (search_bx - x - 12).max(80),
         );
@@ -183,9 +196,9 @@ impl MenyooRenderer {
             &mut self.canvas,
             &title,
             x,
-            lay.header_y + 46,
+            lay.header_y + 48,
             MenuFont::Arial,
-            22,
+            20,
             true,
             TEXT,
             None,
@@ -245,14 +258,14 @@ impl MenyooRenderer {
         }
         let sel = is_sel;
         if sel {
-            let px = lay.x + 10;
+            let px = lay.x + 8;
             let py = ry + 2;
-            let pw = lay.w - 20;
+            let pw = lay.w - 16;
             let ph = lay.row_h - 4;
-            self.canvas.fill_rounded_rect(px, py, pw, ph, 8.0, SELECTION);
+            self.canvas.fill_rounded_rect(px, py, pw, ph, 6.0, SELECTION);
             // Orange signature bar on the selection's left edge.
             self.canvas
-                .fill_rounded_rect(px, py + 6, 3, ph - 12, 1.5, ORANGE);
+                .fill_rounded_rect(px, py, 4, ph, 2.0, ORANGE);
         }
 
         let text_col = if sel { SELECTION_TEXT } else { TEXT };
