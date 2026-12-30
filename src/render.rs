@@ -6197,17 +6197,49 @@ impl MenyooRenderer {
                     .blit_alpha_mask(icon_cx, ry + row_h / 2, phys_icon_sz, mask, icon_col);
             }
 
+            // Leonida refonte: two-line rows — label on top, muted
+            // description subtitle underneath when the item has one.
+            let desc = crate::i18n::tr(&item.description);
+            let has_desc = !desc.trim().is_empty();
+            let label_y = if has_desc { ry + 5 } else { ly };
             self.text.draw(
                 &mut self.canvas,
                 &label_shown,
                 lx,
-                ly,
+                label_y,
                 row_font,
                 opt_px,
                 is_sel,
                 text_col,
                 None,
             );
+            if has_desc {
+                let sub_px = (opt_px - 5).max(10);
+                let sub = fit_text_ellipsis(
+                    &mut self.text,
+                    &desc,
+                    MenuFont::Arial,
+                    sub_px,
+                    false,
+                    max_label_w,
+                );
+                let sub_col = if is_sel {
+                    Rgba::new(text_col.r, text_col.g, text_col.b, 205)
+                } else {
+                    pal.row_muted
+                };
+                self.text.draw(
+                    &mut self.canvas,
+                    &sub,
+                    lx,
+                    ry + row_h - sub_px - 7,
+                    MenuFont::Arial,
+                    sub_px,
+                    false,
+                    sub_col,
+                    None,
+                );
+            }
 
             // Right-side indicator (modern right-aligned `▸` chevron, glowing emerald toggle, clean slider/tag).
             match &item.right {
@@ -11711,8 +11743,9 @@ pub fn menu_panel_metrics_for_width(
     };
     let cw = (canvas_w.clamp(CANVAS_W, MAX_LOGICAL_CANVAS_W)) as i32;
     let vis_rows = visible_rows.min(MENU_MAXOP) as i32;
-    let menu_w = s(384, 288, 560);
-    let row_h = s(38, 28, 54);
+    // Leonida refonte: wider card, taller two-line rows (label + description).
+    let menu_w = s(440, 330, 620);
+    let row_h = s(48, 36, 64);
     let list_h = vis_rows * row_h;
     let menu_x = if cw == CANVAS_W as i32 {
         (((0.06 + cfg.menu_pos_x) * CANVAS_W as f32).round() as i32)
@@ -11736,8 +11769,8 @@ pub fn menu_panel_metrics_for_width(
 
     if cfg.modern_ui {
         let pad_v = s(8, 5, 12);
-        let banner_h = s(84, 62, 120);
-        let footer_h = s(38, 28, 54);
+        let banner_h = s(104, 78, 140);
+        let footer_h = s(44, 34, 60);
         let min_list_y = banner_h + pad_v + 12;
         let max_list_y = (CANVAS_H as i32 - list_h - pad_v - footer_h - 16).max(min_list_y);
         let list_y = (((0.159 + cfg.menu_pos_y) * CANVAS_H as f32).round() as i32)
@@ -13132,8 +13165,8 @@ mod tests {
             // Exact legacy 1.00x geometry invariant!
             cfg.menu_scale = 1.0;
             let m1 = menu_panel_metrics(&cfg, 14);
-            assert_eq!(m1.menu_w, 384);
-            assert_eq!(m1.row_h, 38);
+            assert_eq!(m1.menu_w, 440);
+            assert_eq!(m1.row_h, 48);
             assert_eq!(m1.scale_pct, 100);
         }
 
